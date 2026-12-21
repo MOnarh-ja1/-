@@ -1,0 +1,37 @@
+name: Build Windows EXE
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+      - name: Install Godot 4.4.1 and Windows templates
+        shell: bash
+        run: |
+          set -euxo pipefail
+          VERSION=4.4.1
+          curl -fL --retry 3 -o godot.zip "https://github.com/godotengine/godot/releases/download/${VERSION}-stable/Godot_v${VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          chmod +x "Godot_v${VERSION}-stable_linux.x86_64"
+          curl -fL --retry 3 -o templates.tpz "https://github.com/godotengine/godot/releases/download/${VERSION}-stable/Godot_v${VERSION}-stable_export_templates.tpz"
+          mkdir -p "$HOME/.local/share/godot/export_templates/${VERSION}.stable"
+          unzip -q templates.tpz -d godot-templates
+          cp godot-templates/templates/* "$HOME/.local/share/godot/export_templates/${VERSION}.stable/"
+          ./Godot_v${VERSION}-stable_linux.x86_64 --headless --path . --editor --quit
+          mkdir -p build
+          ./Godot_v${VERSION}-stable_linux.x86_64 --headless --path . --export-release "Windows Desktop" build/DestroyEverything.exe
+          test -s build/DestroyEverything.exe
+      - name: Publish playable Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: DestroyEverything-Windows-EXE
+          path: build/DestroyEverything.exe
+          if-no-files-found: error
